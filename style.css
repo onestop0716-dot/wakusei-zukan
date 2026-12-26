@@ -1,0 +1,78 @@
+body{margin:0;background:#06070B}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:1px solid #fff;outline-offset:6px;border-radius:4px}
+.sp{transition:transform .5s ease}
+.pl:hover .sp{transform:scale(1.07)}
+.pl:hover .nm{color:#fff}
+.ln:hover{color:#fff}
+.tw{animation:tw 5s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.15}}
+.in{animation:in .6s ease}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.go:hover{background:#F2F3F7;color:#06070B}
+.fd{animation:fd 1.2s ease}
+@keyframes fd{from{opacity:0}}
+.dive{animation:dive 2.4s cubic-bezier(.6,0,.9,.4)}
+@keyframes dive{from{transform:scale(.4)}}
+.fog{animation:fog 2.4s ease-in}
+@keyframes fog{0%,55%{opacity:0}}
+.br{animation:br 2.6s ease-in-out infinite alternate}
+@keyframes br{from{transform:scale(.9)}}
+.wr{animation:wr 5s linear infinite}
+.wl{animation:wr 5s linear infinite reverse}
+@keyframes wr{0%{transform:translateX(-180px);opacity:0}40%{opacity:.55}100%{transform:translateX(180px);opacity:0}}
+.pu{animation:pu 1.8s ease-out infinite}
+@keyframes pu{from{box-shadow:0 0 0 0 rgba(255,255,255,.6)}to{box-shadow:0 0 0 14px rgba(255,255,255,0)}}
+.gl{background:center / contain no-repeat}
+.gl-mercury{background-image:url(assets/gl-mercury.webp)}
+.gl-venus{background-image:url(assets/gl-venus.webp)}
+.gl-earth{background-image:url(assets/gl-earth.webp)}
+.gl-mars{background-image:url(assets/gl-mars.webp)}
+.gl-jupiter{background-image:url(assets/gl-jupiter.webp)}
+.gl-saturn{background-image:url(assets/gl-saturn.webp)}
+.gl-uranus{background-image:url(assets/gl-uranus.webp)}
+.gl-neptune{background-image:url(assets/gl-neptune.webp)}
+.gx{background-repeat:repeat-x;background-size:50% 100%;animation:spin 60s linear infinite;will-change:transform}
+@keyframes spin{from{transform:translateX(-50%)}to{transform:translateX(0)}}
+.gx-mercury{background-image:url(assets/gx-mercury.webp)}
+.gx-venus{background-image:url(assets/gx-venus.webp)}
+.gx-earth{background-image:url(assets/gx-earth.webp)}
+.gx-mars{background-image:url(assets/gx-mars.webp)}
+.gx-jupiter{background-image:url(assets/gx-jupiter.webp)}
+.gx-saturn{background-image:url(assets/gx-saturn.webp)}
+.gx-uranus{background-image:url(assets/gx-uranus.webp)}
+.gx-neptune{background-image:url(assets/gx-neptune.webp)}
+@media (prefers-reduced-motion: reduce){.gx{animation:none}}
+.mn{background:url(assets/mn.webp) 0 0 / 1700% 100% no-repeat}
+.mx{animation:mx 10s cubic-bezier(.37,0,.63,1) infinite alternate}
+.my{animation:my 10s cubic-bezier(.37,0,.63,1) infinite alternate}
+.mz{animation:mz 20s linear infinite}
+@keyframes mx{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes my{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
+@keyframes mz{0%,49.9%{z-index:3}50%,100%{z-index:0}}
+@media (prefers-reduced-motion: reduce){.mx,.my,.mz{animation-play-state:paused}}
+.sp{background-repeat:no-repeat;background-size:400% 100%}
+.fm{animation:fm .12s linear infinite alternate}
+@keyframes fm{from{transform:scaleY(.7);opacity:.8}}
+.sp-mercury{background-image:url(assets/sp-mercury.png)}
+.sp-venus{background-image:url(assets/sp-venus.png)}
+.sp-earth{background-image:url(assets/sp-earth.png)}
+.sp-mars{background-image:url(assets/sp-mars.png)}
+.sp-jupiter{background-image:url(assets/sp-jupiter.png)}
+.sp-saturn{background-image:url(assets/sp-saturn.png)}
+.sp-uranus{background-image:url(assets/sp-uranus.png)}
+.sp-neptune{background-image:url(assets/sp-neptune.png)}
+.tx-mercury{background-image:url(assets/tx-mercury.jpg)}
+.tx-venus{background-image:url(assets/tx-venus.jpg)}
+.tx-earth{background-image:url(assets/tx-earth.jpg)}
+.tx-mars{background-image:url(assets/tx-mars.jpg)}
+.tx-jupiter{background-image:url(assets/tx-jupiter.jpg)}
+.tx-saturn{background-image:url(assets/tx-saturn.jpg)}
+.tx-uranus{background-image:url(assets/tx-uranus.jpg)}
+.tx-neptune{background-image:url(assets/tx-neptune.jpg)}
+.spec{border-collapse:separate;border-spacing:0;overflow:clip}
+.spec tbody tr:last-child th,.spec tbody tr:last-child td{border-bottom:0}
+@media (prefers-reduced-motion: reduce){.tw,.in,.fd,.dive,.fog,.pu,.br,.wr,.wl,.fm{animation:none}.sp{transition:none}}
+html { background: #06070B; -webkit-text-size-adjust: 100%; }
+body { overscroll-behavior: none; }
+#app { min-height: 100vh; min-height: 100dvh; }
