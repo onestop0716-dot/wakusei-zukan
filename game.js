@@ -10,7 +10,8 @@ this.state = { sel: null, mode: 'title', x: 360, y: 1050, rot: 90, walking: fals
 try { this.state.muted = !!(window.PlanetAudio && window.PlanetAudio.isMuted && window.PlanetAudio.isMuted()); } catch (err) {}
 this.state.saves = this.readAll(true);
 this.state.slot = this.latest(this.state.saves);
-this.sceneRef = (el) => { if (el && this._scene !== el) { this._scene = el; try { el.focus({ preventScroll: true }); } catch (err) {} } };
+// 画面の外にある地点のボタンにフォーカスが移ると、ブラウザが地図ごとスクロールさせてしまうので、すぐ元にもどす
+this.sceneRef = (el) => { if (el && this._scene !== el) { this._scene = el; el.addEventListener('scroll', () => { if (el.scrollLeft || el.scrollTop) { el.scrollLeft = 0; el.scrollTop = 0; } }); try { el.focus({ preventScroll: true }); } catch (err) {} } };
 this.gearRef = (el) => { if (el && this._gearEl !== el) { try { el.focus({ preventScroll: true }); } catch (err) {} } this._gearEl = el; };
 // カメラは 2 枚の入れもの（地面／その上のもの）を同じだけ動かす
 this.camA = (el) => { this._camA = el; if (!el) { this._view = null; this._cam = null; } };

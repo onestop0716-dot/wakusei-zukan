@@ -241,7 +241,7 @@
 </sc-if>
 
 <sc-if value="{{isSurface}}">
-<main class="{{w.cineCls}}" ref="{{sceneRef}}" tabindex="0" aria-label="{{w.place}}を真上から見た地図。矢印キー、タップ、画面をなぞる操作で移動できます。" onClick="{{scene.click}}" onPointerDown="{{scene.down}}" onPointerMove="{{scene.move}}" onPointerUp="{{scene.up}}" onPointerCancel="{{scene.up}}" onKeyDown="{{scene.keyDown}}" onKeyUp="{{scene.keyUp}}" onBlur="{{scene.blur}}" style="position: relative; flex: 1; min-height: 460px; overflow: hidden; outline: none; background: {{w.base}}; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer">
+<main class="{{w.cineCls}}" ref="{{sceneRef}}" tabindex="0" aria-label="{{w.place}}を真上から見た地図。矢印キー、タップ、画面をなぞる操作で移動できます。" onClick="{{scene.click}}" onPointerDown="{{scene.down}}" onPointerMove="{{scene.move}}" onPointerUp="{{scene.up}}" onPointerCancel="{{scene.up}}" onKeyDown="{{scene.keyDown}}" onKeyUp="{{scene.keyUp}}" onBlur="{{scene.blur}}" style="position: relative; flex: 1; min-height: 460px; overflow: hidden; overflow: clip; outline: none; background: {{w.base}}; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer">
 <div ref="{{camA}}" class="cam cam-a">
 <div aria-hidden="true" class="{{w.tex}}" style="position: absolute; left: 0; top: 0; width: 3200px; height: 2000px; background-color: {{w.base}}; background-size: 100% 100%"></div>
 </div>
