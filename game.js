@@ -6,18 +6,33 @@
 class Component extends DCLogic {
 constructor(...args) {
 super(...args);
-this.state = { sel: null, mode: 'title', x: 360, y: 1050, rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, gearOpen: false, ch: 0, gear: { helmet: 'std', suit: 'std', pack: 'std', boots: 'std' }, own: {}, prog: {}, confirmNew: false, slot: 1, saves: [] };
+this.state = { sel: null, mode: 'title', x: 360, y: 1050, rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, gearOpen: false, ch: 0, face: null, gear: { helmet: 'std', suit: 'std', pack: 'std', boots: 'std' }, own: {}, prog: {}, confirmNew: false, slot: 1, saves: [], cine: false, banner: null, muted: false };
+try { this.state.muted = !!(window.PlanetAudio && window.PlanetAudio.isMuted && window.PlanetAudio.isMuted()); } catch (err) {}
 this.state.saves = this.readAll(true);
 this.state.slot = this.latest(this.state.saves);
 this.sceneRef = (el) => { if (el && this._scene !== el) { this._scene = el; try { el.focus({ preventScroll: true }); } catch (err) {} } };
 this.gearRef = (el) => { if (el && this._gearEl !== el) { try { el.focus({ preventScroll: true }); } catch (err) {} } this._gearEl = el; };
+// カメラは 2 枚の入れもの（地面／その上のもの）を同じだけ動かす
+this.camA = (el) => { this._camA = el; if (!el) { this._view = null; this._cam = null; } };
+this.camB = (el) => { this._camB = el; };
+this.fxU = (el) => { this._fxU = el; this.wire(); };
+this.fxO = (el) => { this._fxO = el; this.wire(); };
+this.entRef = (el) => { this._ent = el; };
+this.faceRef = (el) => { this._face = el; };
+this.entryRef = (el) => {
+const FX = window.PlanetFX;
+if (!FX) return;
+if (el) FX.entry.start(el, { rgb: this.rgb(this.accent()), air: this.state.sel !== 'mercury', dur: 3.3 }); else FX.entry.stop();
+};
 this.tick = (ts) => {
 this._raf = null;
 const st = this.state;
 if (st.mode !== 'surface' || st.gearOpen || !this._w) return;
 const dt = Math.min(0.05, Math.max(0, (ts - this._last) / 1000));
 this._last = ts;
-if (this.sim(dt) && !this._raf) this._raf = requestAnimationFrame(this.tick);
+const more = this._cine ? this.cinema(dt) : this.sim(dt);
+this.frame(dt);
+if (more && !this._raf) this._raf = requestAnimationFrame(this.tick);
 };
 }
 data() {
@@ -78,15 +93,24 @@ return [
 { id: 'ice', name: 'アイスブーツ', fx: '進む速さ +40%', from: 'uranus', boot: '#8FD3D6', speed: 1.4, chip: '#8FD3D6' }] }
 ];
 }
-loadout() {
+// えらべる顔。絵は sprites-hero.js が id で描き分ける（K-7 は同じ id の画面表示になる）
+faces() {
+return [
+{ id: 'smile', name: 'にこにこ' }, { id: 'brave', name: 'きりっと' }, { id: 'gentle', name: 'おっとり' }, { id: 'freckle', name: 'そばかす' },
+{ id: 'glasses', name: 'めがね' }, { id: 'beard', name: 'ひげ' }, { id: 'wink', name: 'ウインク' }, { id: 'sleepy', name: 'ねむねむ' }
+];
+}
+faceOf(ci) { return this.state.face || ['smile', 'brave', 'gentle', 'smile'][ci] || 'smile'; }
+loadout(who) {
 const st = this.state;
-const ch = this.chars()[st.ch];
+const ci = who === undefined ? st.ch : who;
+const ch = this.chars()[ci];
 const use = {};
 this.catalog().forEach((s) => { use[s.slot] = s.opts.find((o) => o.id === st.gear[s.slot]) || s.opts[0]; });
 const shade = use.suit.shade || ch.shade;
 const fx = [use.pack.fx, use.boots.fx].filter((v) => v);
 return {
-name: ch.name, role: ch.role,
+name: ch.name, role: ch.role, ch: ci, robot: !!ch.robot, face: this.faceOf(ci), gear: { helmet: use.helmet.id, suit: use.suit.id, pack: use.pack.id, boots: use.boots.id },
 suit: use.suit.suit || ch.suit, shade, accent: use.suit.accent || ch.accent,
 head: ch.robot ? '#D5DAE3' : '#FFFFFF', headR: ch.headR, antenna: !!ch.robot,
 visor: use.helmet.visor || (ch.robot ? ch.accent : '#1B2233'), ring: !!use.helmet.ring,
@@ -174,12 +198,6 @@ const at = { start: [360, 1050], lm1: [1000, 640], alien: [1420, 1240], wreck: [
 w.base = base;
 w.tex = 'tx-' + id;
 if (id === 'earth') w.coast = (y) => 2090 + 90 * Math.sin(y / 260) + 46 * Math.sin(y / 97 + 1);
-if (w.gas) {
-for (let b = 0; b < 8; b++) for (let k = 0; k < 4; k++) {
-const sw = 150 + rnd() * 120, cx = 200 + rnd() * (W - 400), cy = b * 250 + 60 + rnd() * 150;
-under.push({ x: Math.round(cx - sw / 2), y: Math.round(cy), w: Math.round(sw), h: 3, bg: 'rgba(255,255,255,0.85)', r: '2px', rot: 0, sh: 'none', f: 'none', clip: 'none', o: 0, cls: b % 2 ? 'wl' : 'wr' });
-}
-}
 w.under = under;
 w.over = over;
 w.windPx = { jupiter: 60, saturn: 50, uranus: 30, neptune: 110 }[id] || 0;
@@ -231,7 +249,7 @@ const go = this.steer(f, Math.atan2(-150 * Math.sin(f.th) * h.dir, -100 * Math.c
 f.th += h.dir * dt * go * 2 * Math.PI / w.foe.T;
 const q = this.orbit(h, f.th);
 f.x = q[0]; f.y = q[1];
-if (d < 220 && !safe && inv <= 0 && f.cool <= 0) { f.mode = 'chase'; spotted = true; }
+if (d < 220 && !safe && inv <= 0 && f.cool <= 0) { f.mode = 'chase'; spotted = true; this.fx('alert', { x: f.x, y: f.y }); this.sfx('alert'); }
 return;
 }
 let tx = x, ty = y, sp = w.foe.v;
@@ -254,8 +272,10 @@ if (!f) return null;
 this._target = null;
 pack.forEach((q) => { if (q.mode === 'chase') q.mode = 'back'; });
 const hp = st.hp - 1;
+this.fx('hit', { x, y }); this.sfx('hit'); this._hurtAt = performance.now();
 if (hp <= 0) {
 const out = { x: w.start[0], y: w.start[1], hp: 3, inv: 2.4, walking: false, swim: false, dismissed: null };
+setTimeout(() => { this.fx('respawn', { x: w.start[0], y: w.start[1] }); this.sfx('respawn'); }, 260);
 this.say(w.foe.n + 'にぶつかって体力がなくなり、着陸地点にもどりました。体力は回復しています。', out);
 return out;
 }
@@ -286,7 +306,7 @@ let best = 1, t = -1;
 saves.forEach((d, i) => { if (d && Number(d.t) > t) { t = Number(d.t); best = i + 1; } });
 return best;
 }
-snap(o) { return { ch: o.ch, gear: o.gear, own: o.own, prog: o.prog, sel: o.sel, at: o.mode === 'surface' || o.mode === 'landing' ? 'surface' : 'browse' }; }
+snap(o) { return { ch: o.ch, face: o.face || null, gear: o.gear, own: o.own, prog: o.prog, sel: o.sel, at: o.mode === 'surface' || o.mode === 'landing' ? 'surface' : 'browse' }; }
 writeSave() {
 const st = this.state;
 this._sig = JSON.stringify(this.snap(st));
@@ -295,13 +315,200 @@ window.localStorage.setItem(this.saveKey(st.slot), JSON.stringify({ v: 1, ...thi
 return true;
 } catch (err) { return false; }
 }
-componentDidUpdate() {
+componentDidMount() {
+this.sync({});
+if (window.PlanetSprites) window.PlanetSprites.onready = () => { if (this.state.mode === 'surface' && !this._raf) this.frame(0, true); };
+window.addEventListener('resize', () => { if (this.state.mode === 'surface' && !this._raf) this.frame(0, true); else if (this.state.mode === 'browse') this.forceUpdate(); });
+}
+componentDidUpdate(props, prev) {
 const st = this.state;
+this.sync(prev || {});
 if (st.mode === 'title') return;
 if (JSON.stringify(this.snap(st)) !== this._sig) this.writeSave();
 if (st.mode === 'surface' && !st.gearOpen && !this._raf && this._w && !this.reduced()) this.run();
 }
-fresh() { return { sel: null, mode: 'browse', x: 360, y: 1050, rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, gearOpen: false, ch: 0, gear: { helmet: 'std', suit: 'std', pack: 'std', boots: 'std' }, own: {}, prog: {}, confirmNew: false, foes: null }; }
+// ---------------------------------------------------------------- 演出とのつなぎ（fx.js / audio.js / planets3d.js）
+// どの部品も、なくてもゲームは動く
+fx(name, d) { const FX = window.PlanetFX; if (FX && this.state.mode === 'surface') FX.surface.emit(name, d); }
+sfx(name, opts) { const A = window.PlanetAudio; if (A && A.sfx) { try { A.sfx(name, opts); } catch (err) {} } }
+rgb(hex) { const n = parseInt(String(hex).slice(1), 16); return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255); }
+accent() { const p = this.data().find((q) => q.id === this.state.sel); return p ? p.accent : '#FFFFFF'; }
+wire() { const FX = window.PlanetFX; if (FX) FX.surface.attach(this._fxU || null, this._fxO || null); }
+banner(top, main) {
+clearTimeout(this._bt);
+this._bk = (this._bk || 0) + 1;
+this.setState({ banner: { k: this._bk, top, main } });
+this._bt = setTimeout(() => this.setState({ banner: null }), 3700);
+}
+// 画面が変わったら、音・背景・3D の惑星に知らせる
+sync(prev) {
+const st = this.state, FX = window.PlanetFX, A = window.PlanetAudio, G = window.Planets3D;
+const key = st.mode + ':' + (st.sel || '');
+if (key !== this._sceneKey) {
+this._sceneKey = key;
+const name = st.mode === 'browse' ? (st.sel ? 'detail' : 'browse') : st.mode;
+if (A && A.scene) { try { A.scene(name, { planet: st.sel }); } catch (err) {} }
+if (FX) { FX.space.setActive(st.mode !== 'surface'); FX.space.mood(st.sel && st.mode !== 'title' ? this.rgb(this.accent()) : null, st.sel && st.mode !== 'title' ? 0.34 : 0.55); }
+if (G && G.refresh) { try { G.refresh(); } catch (err) {} }
+}
+if (st.mode === 'surface' && this._w) {
+if (prev.mode !== 'surface' || this._fxFor !== this._w) {
+this._fxFor = this._w;
+this._step = null;
+if (FX) { FX.surface.begin(st.sel, { accent: this.rgb(this.accent()), coast: this._w.coast }); if (this._cine) FX.surface.emit('cloudbreak', { rgb: this.rgb(this._w.fog) }); }
+this.frame(0, true);
+} else if (!this._raf) this.frame(0, true);
+} else this._fxFor = null;
+const act = st.mode === 'surface' ? this._active : null;
+if (act !== this._shown) {
+this._shown = act;
+if (act != null && this._w) { const m = this._w.marks[act]; if (m.kind === 'alien') { this.sfx('talk'); this.fx('talk', { x: m.x, y: m.y }); } else this.sfx('open'); }
+}
+}
+// カメラ。主人公を少し先回りして、なめらかに追う
+camera(dt, snap) {
+const el = this._scene, st = this.state;
+if (!el || !this._camA || !this._camB) return null;
+const vw = el.clientWidth, vh = el.clientHeight;
+if (!vw || !vh) return null;
+const cover = Math.max(vw / 3200, vh / 2000);
+const chased = (this._foes || []).some((f) => f.mode === 'chase');
+const base = vw < 700 ? 0.84 : vw >= 1000 ? 1.12 : 1;   // 広い画面では少し寄って、キャラクターを大きく見せる
+const want = Math.max(cover, base * (chased ? 0.92 : 1));
+const r = st.rot * Math.PI / 180, ahead = st.walking ? 64 : 0;
+const tx0 = st.x + Math.sin(r) * ahead, ty0 = st.y - Math.cos(r) * ahead;
+let cam = this._cam;
+if (!cam || snap) cam = this._cam = { x: tx0, y: ty0, z: this._cine ? this._cam ? this._cam.z : cover : want };
+else if (!this._cine) {
+const k = 1 - Math.exp(-dt * 4.2);
+cam.x += (tx0 - cam.x) * k; cam.y += (ty0 - cam.y) * k;
+cam.z += (want - cam.z) * (1 - Math.exp(-dt * 2.4));
+}
+cam.z = Math.max(cover, cam.z);
+const hw = vw / 2 / cam.z, hh = vh / 2 / cam.z;
+const cx = Math.min(3200 - hw, Math.max(hw, cam.x)), cy = Math.min(2000 - hh, Math.max(hh, cam.y));
+const FX = window.PlanetFX, sh = FX && !this.reduced() ? FX.surface.shakeOffset() : [0, 0];
+const tx = vw / 2 - cx * cam.z + sh[0], ty = vh / 2 - cy * cam.z + sh[1];
+const tf = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + cam.z.toFixed(4) + ')';
+this._camA.style.transform = tf; this._camB.style.transform = tf;
+return (this._view = { tx, ty, z: cam.z, vw, vh });
+}
+// 1 コマぶんのカメラとエフェクト
+frame(dt, snap) {
+const v = this.camera(dt, snap), FX = window.PlanetFX, st = this.state, w = this._w;
+if (!v || !FX || !w) return;
+const pr = st.prog[st.sel] || { found: {}, got: {}, done: false };
+const ready = Object.keys(pr.got).length >= 3 && !pr.done;
+FX.surface.frame(dt, { tx: v.tx, ty: v.ty, z: v.z, vw: v.vw, vh: v.vh, px: st.x, py: st.y, rot: st.rot, moving: st.walking, swim: st.swim, gas: !!w.gas, jet: !!this.loadout().jet, cine: !!this._cine,
+items: w.items.map((it, i) => ({ x: it.x, y: it.y, got: !!pr.got[i] })),
+marks: w.marks.map((m, i) => ({ x: m.x, y: m.y, found: !!pr.found[i], ready: m.kind === 'alien' && ready })) });
+this.paint(dt, v, pr);
+}
+// 着陸の演出のあいだに、その惑星の絵を 1 回ずつ描いて控えを作っておく（地表で最初の 1 コマが引っかからないように）
+warm(id) {
+const S = window.PlanetSprites;
+if (!S || typeof document === 'undefined') return;
+const cv = document.createElement('canvas'); cv.width = cv.height = 8;
+const ctx = cv.getContext('2d'), k = Math.min(window.devicePixelRatio || 1, 2), z = window.innerWidth < 700 ? 0.84 : window.innerWidth >= 1000 ? 1.12 : 1;
+const jobs = [['wreck', id, {}], ['alien', id, { near: 0 }], ['item', id, {}], ['foe', id, { rot: 90, moving: 1, alert: 0 }], ['hero', null, { rot: 90, look: this.loadout() }]];
+jobs.forEach((j, i) => setTimeout(() => {
+if (this.state.sel !== id) return;
+const q = k * z * (j[0] === 'hero' ? 1.28 : 1);
+ctx.setTransform(q, 0, 0, q, 4, 4);
+try { S.draw(ctx, j[0], j[1], { t: 0, seed: 1, ...j[2] }); } catch (err) {}
+}, 500 + i * 320));
+}
+// キャラクター・宇宙人・敵・アイテム・探査機を 1 枚の canvas に描く（絵は sprites*.js）
+paint(dt, v, pr) {
+const S = window.PlanetSprites, cv = this._ent, st = this.state, w = this._w;
+if (!S || !cv) return;
+const k = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(v.vw * k), H = Math.round(v.vh * k);
+if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+const ctx = cv.getContext('2d'), id = st.sel, t = this.reduced() ? 0 : performance.now() / 1000;
+ctx.setTransform(1, 0, 0, 1, 0, 0);
+ctx.clearRect(0, 0, W, H);
+const x0 = -v.tx / v.z - 140, y0 = -v.ty / v.z - 140, x1 = (v.vw - v.tx) / v.z + 140, y1 = (v.vh - v.ty) / v.z + 140;
+const list = [], add = (kind, x, y, o, base) => { if (x > x0 && x < x1 && y > y0 && y < y1) list.push({ kind, x, y, o, base: base === undefined ? y : base }); };
+const al = w.marks[1], wr = w.marks[2];
+add('wreck', wr.x, wr.y, { t, seed: 2 }, wr.y - 30);
+const ad = Math.hypot(st.x - al.x, st.y - al.y) || 1;
+add('alien', al.x, al.y, { t, seed: 1, near: Math.max(0, Math.min(1, 1 - (Math.hypot(al.x - st.x, al.y + 56 - st.y) - 110) / 220)), happy: pr.done ? 1 : 0, dx: (st.x - al.x) / ad, dy: (st.y - al.y) / ad }, al.y + 30);
+w.items.forEach((it, i) => { if (!pr.got[i]) add('item', it.x, it.y, { t, seed: i * 7 + 3 }); });
+const ball = w.foe.ball;
+(this._foes && this._foes.w === w ? this._foes : []).forEach((f, i) => {
+f.al = (f.al || 0) + ((f.mode === 'chase' ? 1 : 0) - (f.al || 0)) * Math.min(1, dt * 6);
+add('foe', f.x, f.y, { t, seed: i + 11, rot: ball ? 12 * Math.sin(f.rot * Math.PI / 180) : f.rot, heading: f.rot, moving: 1, alert: f.al }, f.y + (w.gas ? 40 : 0));
+});
+const hero = S.has('hero', null) && !this._cine;
+if (hero) {
+const lo = this.loadout(), gas = !!w.gas;
+list.push({ kind: 'hero', x: st.x, y: st.y, base: st.y + 6, o: { t, rot: st.rot, moving: st.walking ? 1 : 0, step: st.phase * (4 + 7 * Math.sqrt(w.grav)), swim: st.swim, glider: gas, jet: !!lo.jet && st.walking, lowG: !gas && w.grav < 0.5, hurt: Math.max(0, Math.min(1, (st.inv - 1.2) * 2)), look: lo } });
+}
+list.sort((a, b) => a.base - b.base);
+const drop = this._landed ? Math.min(1, (performance.now() - this._landed) / 600) : 1;
+for (const e of list) {
+ctx.setTransform(k * v.z, 0, 0, k * v.z, k * (e.x * v.z + v.tx), k * (e.y * v.z + v.ty));
+ctx.globalAlpha = 1;
+if (e.kind === 'hero') {
+ctx.scale(1.28, 1.28);   // 主人公は少し大きく描いて、細部が見えるようにする
+if (st.inv > 0 && Math.floor(st.inv * 9) % 2 === 0) ctx.globalAlpha = 0.4;
+if (drop < 1) { const q = 1 - drop, s = 1 + 1.8 * q * q; ctx.scale(s, s); ctx.globalAlpha *= Math.min(1, drop * 2.5); }
+}
+S.draw(ctx, e.kind, e.kind === 'hero' ? null : id, e.o);
+}
+ctx.globalAlpha = 1;
+this.portrait(S, k, t);
+}
+// 左下の顔。ひろう・ぶつかる・見つかる・話す、で表情が変わる
+portrait(S, k, t) {
+const cv = this._face, st = this.state;
+if (!cv || !S.has('face', null)) return;
+const w = cv.clientWidth, h = cv.clientHeight;
+if (!w || !h) return;
+const W = Math.round(w * k), H = Math.round(h * k);
+if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+const ctx = cv.getContext('2d'), s = Math.min(w, h) / 100, now = performance.now();
+const fade = (at, ms) => (at ? Math.max(0, Math.min(1, 1 - (now - at) / ms)) : 0), rise = (v) => Math.max(0, Math.min(1, v));
+ctx.setTransform(1, 0, 0, 1, 0, 0);
+ctx.clearRect(0, 0, W, H);
+ctx.setTransform(k * s, 0, 0, k * s, W / 2, H / 2);
+const chased = (this._foes || []).some((f) => f.mode === 'chase');
+this._alertV = (this._alertV || 0) + ((chased ? 1 : 0) - (this._alertV || 0)) * 0.12;
+S.draw(ctx, 'face', null, { t, look: this.loadout(), happy: this._happyAt > now ? 1 : rise(fade(this._happyAt, 1800) * 1.6), hurt: rise(fade(this._hurtAt, 900) * 1.5), alert: this._alertV, talk: this._active === 1 ? 1 : 0 });
+}
+// 着陸の後半：上空から着陸地点へズームする
+cinema(dt) {
+const c = this._cine, el = this._scene, w = this._w;
+if (!el || !this._cam) { this.camera(0, true); if (!this._cam) return true; }
+c.t += dt;
+const cover = Math.max(el.clientWidth / 3200, el.clientHeight / 2000) * 1.02, end = el.clientWidth < 700 ? 0.84 : el.clientWidth >= 1000 ? 1.12 : 1;
+const p = Math.min(1, c.t / c.dur), e = 1 - Math.pow(1 - p, 2.2);
+this._cam.x = w.start[0]; this._cam.y = w.start[1];
+this._cam.z = cover * Math.pow(Math.max(end, cover) / cover, e);
+if (p >= 1) {
+this._cine = null;
+this._landed = performance.now();
+this.setState({ cine: false });
+const p0 = this.data().find((q) => q.id === this.state.sel);
+this.fx(w.gas ? 'respawn' : 'touchdown', { x: w.start[0], y: w.start[1] });
+this.sfx('touchdown');
+this.banner(p0.en + ' — ' + (w.gas ? 'GLIDING' : 'LANDED'), w.place);
+}
+return true;
+}
+// 着陸の前半が終わったら地表へ。地形の画像が読めるまでは待つ（最長で約 3 秒）
+arrive(force) {
+if (this.state.mode !== 'landing') return;
+const L = this._landing || {};
+if (!force && !L.ready && performance.now() - L.t0 < 6400) { this._t = setTimeout(() => this.arrive(), 120); return; }
+clearTimeout(this._t);
+this._cine = { t: 0, dur: 3.3 };
+this._cined = true;
+this._cam = null;
+this.setState({ mode: 'surface' });
+this.run();
+}
+fresh() { return { sel: null, mode: 'browse', x: 360, y: 1050, rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, gearOpen: false, ch: 0, face: null, gear: { helmet: 'std', suit: 'std', pack: 'std', boots: 'std' }, own: {}, prog: {}, confirmNew: false, foes: null, cine: false, banner: null }; }
 newGame() {
 this.halt();
 const next = this.fresh();
@@ -320,6 +527,7 @@ const next = this.fresh();
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 next.own = obj(d.own);
 next.ch = this.chars()[d.ch] ? d.ch : 0;
+next.face = this.faces().some((f) => f.id === d.face) ? d.face : null;
 this.catalog().forEach((s) => {
 const o = s.opts.find((q) => q.id === obj(d.gear)[s.slot]);
 if (o && (!o.from || next.own[o.id])) next.gear[s.slot] = o.id;
@@ -337,17 +545,18 @@ this._sig = JSON.stringify(this.snap(next));
 this.setState(next);
 }
 reduced() { return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-halt() { clearTimeout(this._t); if (this._raf) cancelAnimationFrame(this._raf); this._raf = null; this._keys = {}; this._target = null; this._stick = null; this._pd = null; this._drag = false; }
+halt() { clearTimeout(this._t); if (this._raf) cancelAnimationFrame(this._raf); this._raf = null; this._keys = {}; this._target = null; this._stick = null; this._pd = null; this._drag = false; this._cine = null; this._cined = false; }
 run() { if (!this._raf) { this._last = performance.now(); this._raf = requestAnimationFrame(this.tick); } }
 touch(x, y) {
 const st = this.state, w = this._w, id = st.sel;
 const pr = st.prog[id] || { found: {}, got: {}, done: false };
 let found = pr.found, got = pr.got, toast = null, near = null;
 w.marks.forEach((m, i) => { if (Math.hypot(m.x - x, m.y - y) < 120) near = i; });
-if (near !== null && !found[near]) found = { ...found, [near]: true };
+if (near !== null && !found[near]) { found = { ...found, [near]: true }; this.fx('discover', { x: w.marks[near].x, y: w.marks[near].y }); this.sfx('discover'); }
 w.items.forEach((it, i) => {
 if (got[i] || Math.hypot(it.x - x, it.y - y) > 38) return;
 got = { ...got, [i]: true };
+this._happyAt = performance.now(); this.fx('pickup', { x: it.x, y: it.y }); this.sfx('pickup', { index: Object.keys(got).length });
 toast = w.item.n + 'を手に入れた（' + Object.keys(got).length + ' / 3）。' + w.item.d;
 });
 const out = { dismissed: near === null ? null : st.dismissed };
@@ -380,6 +589,24 @@ const et = st.et + dt, inv = Math.max(0, st.inv - dt);
 const spotted = this.prowl(dt, q[0], q[1], inv);
 const hit = this.clash(q[0], q[1], inv);
 const out = this.touch(q[0], q[1]);
+if (moving && !w.gas) {
+const n = Math.floor((st.phase + dt) * (4 + 7 * Math.sqrt(w.grav)) / Math.PI);
+if (n !== this._step) {
+this._step = n;
+const surface = swim ? 'water' : { earth: 'grass', mars: 'sand', uranus: 'ice' }[st.sel] || 'rock';
+this.fx('step', { x: q[0], y: q[1], rot: Math.atan2(dx, -dy) * 180 / Math.PI, foot: n % 2, surface, hop: w.grav < 0.5 });
+this.sfx('step', { surface });
+}
+}
+const A = window.PlanetAudio;
+if (A && A.set && (this._at = (this._at || 0) + 1) % 6 === 0) {
+try {
+A.set('speed', moving ? 1 : 0);
+A.set('danger', this.pack().some((f) => f.mode === 'chase') ? 1 : 0);
+if (w.coast) A.set('sea', Math.max(0, 1 - Math.abs(q[0] - w.coast(q[1])) / 700));
+if (w.windPx) A.set('wind', Math.min(1, 0.35 + w.windPx / 160 + (moving ? 0.15 : 0)));
+} catch (err) {}
+}
 if (spotted && !hit && !out.toast) this.say(w.foe.n + 'に見つかった! はなれるか、宇宙人や探査機のそばへにげましょう。', out);
 this.setState({ x: q[0], y: q[1], rot: moving ? Math.atan2(dx, -dy) * 180 / Math.PI : st.rot, walking: moving, swim, phase: moving ? st.phase + dt : 0, et, inv, ...out, ...(hit || {}), foes: this.view() });
 return !this.reduced();
@@ -411,7 +638,8 @@ renderVals() {
 const st = this.state;
 const selId = st.sel;
 const top = () => { if (typeof window !== 'undefined') window.scrollTo(0, 0); };
-const go = (id) => () => { this.halt(); this.setState({ sel: id, mode: 'browse' }); top(); };
+const FX = typeof window !== 'undefined' ? window.PlanetFX : null;
+const go = (id) => () => { this.halt(); if (FX && id && st.mode === 'browse') FX.space.warp(700, 0.5); this.setState({ sel: id, mode: 'browse', cine: false, banner: null }); top(); };
 const TILT = { mercury: 2, venus: 3, earth: 20, mars: 22, jupiter: 3, saturn: 16, uranus: 98, neptune: 28 };
 const SPIN = { mercury: 150, venus: 170, earth: 64, mars: 68, jupiter: 40, saturn: 48, uranus: 76, neptune: 60 };
 const GS = { mercury: 52, venus: 74, earth: 78, mars: 60, jupiter: 124, saturn: 100, uranus: 92, neptune: 88 };
@@ -441,23 +669,35 @@ const R = list ? m.lr : m.r, S = list ? m.ls : m.s;
 return { ja: m.ja, en: m.en, km: m.km, note: m.note, tilt: TILT[id], back: -TILT[id], r: (R * 100).toFixed(1), s: (S / R * 100).toFixed(1), ar: (1 / (FLAT[id] || 0.24)).toFixed(2) + ' / 1',
 T: m.T + 's', h: m.T / 2 + 's', d0: (-m.ph * m.T).toFixed(2) + 's', d1: (-m.ph * m.T - m.T / 4).toFixed(2) + 's', dir: m.retro ? 'alternate-reverse' : 'alternate', bp: (m.i / 16 * 100).toFixed(3) + '%' };
 });
+const vwN = typeof window !== 'undefined' ? window.innerWidth : 1200;
+const U = Math.max(0.56, Math.min(1, vwN < 900 ? (vwN - 64) / 740 : (vwN - 84) / 1104));
 const planets = this.data().map((p, i) => ({
 ...p,
 ring: !!p.ring,
-size: GS[p.id],
+size: Math.round(GS[p.id] * U),
 gl: 'gl gl-' + p.id,
 tx: 'gx gx-' + p.id,
 tilt: TILT[p.id],
 spin: SPIN[p.id] + 's',
+spinS: SPIN[p.id],
 dir: p.id === 'venus' ? 'reverse' : 'normal',
 gw: p.ring ? '250%' : '108.7%',
 gh: p.ring ? '125%' : '108.7%',
-ds: p.ring ? 0.86 : 1,
+ds: p.ring ? 0.64 : 1,
+cw: p.ring ? '250%' : '125%',
+ch: '125%',
+lw: p.ring ? '250vmin' : '125vmin',
+lm: p.ring ? '-62.5vmin 0 0 -125vmin' : '-62.5vmin 0 0 -62.5vmin',
+sdir: p.id === 'venus' ? '-1' : '1',
+delay: (0.15 + i * 0.07).toFixed(2) + 's',
+bob: (-i * 1.7).toFixed(1) + 's',
 ml: orbits(p.id, true),
 md: orbits(p.id, false),
 noMoons: !(MOONS[p.id] || []).length,
 no: String(i + 1).padStart(2, '0'),
-box: BOX[p.id],
+box: Math.max(62, Math.round(BOX[p.id] * U)),
+enShow: U >= 0.75,
+rowH: Math.round(184 * U),
 dot: p.accent,
 dotRing: p.id === selId ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0)',
 pick: go(p.id)
@@ -476,9 +716,10 @@ cat.forEach((s) => s.opts.forEach((o) => { if (o.id === src.gift) gift = { ...o,
 const gotCount = Object.keys(pr.got).length;
 let near = null;
 src.marks.forEach((m, i) => { if (Math.hypot(m.x - st.x, m.y - st.y) < 120) near = i; });
-const active = near !== null && st.dismissed !== near ? near : null;
+const active = near !== null && st.dismissed !== near && !st.cine ? near : null;
+this._active = active;
 const marks = src.marks.map((m, i) => ({
-title: m.t, x: m.x, y: m.y,
+title: m.t, x: m.x, y: m.y, kind: m.kind === 'lm' ? 'POINT' : m.kind === 'alien' ? 'ALIEN' : 'PROBE',
 pad: m.kind === 'lm' ? 0 : m.kind === 'alien' ? 70 : 78,
 dotO: m.kind === 'lm' ? 1 : 0,
 chipLine: active === i ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.3)',
@@ -486,11 +727,11 @@ dotCls: pr.found[i] ? '' : 'pu',
 dotBg: pr.found[i] ? '#FFFFFF' : 'rgba(255,255,255,0.15)',
 open: (e) => { e.stopPropagation(); this.setState({ dismissed: null }); this.walkTo(m.x, m.y + 56); }
 }));
-let card = { tag: '', title: '', body: '', can: false, act: null, actLabel: '', pic: false, cls: src.sp, pos: '0%' };
+let card = { tag: '', title: '', body: '', can: false, act: null, actLabel: '', pic: false, cls: src.sp, pos: '0%', kind: 'alien' };
 if (active !== null) {
 const m = src.marks[active];
 if (m.kind === 'lm') card = { ...card, tag: 'POINT 0' + m.no, title: m.t, body: m.b };
-else if (m.kind === 'wreck') card = { ...card, pic: true, pos: '33.333%', tag: m.real ? '探査機　実在の記録' : '探査機　架空', title: m.t, body: m.b };
+else if (m.kind === 'wreck') card = { ...card, pic: true, pos: '33.333%', kind: 'wreck', tag: m.real ? '探査機　実在の記録' : '探査機　架空', title: m.t, body: m.b };
 else {
 const ready = gotCount >= 3 && !pr.done;
 card = {
@@ -504,6 +745,8 @@ e.stopPropagation();
 const s2 = this.state;
 const p2 = s2.prog[sel.id] || pr;
 this.setState({ own: { ...s2.own, [gift.id]: true }, gear: { ...s2.gear, [gift.slot]: gift.id }, prog: { ...s2.prog, [sel.id]: { ...p2, done: true } } });
+this._happyAt = performance.now() + 1600; this.fx('gift', { x: src.marks[1].x, y: src.marks[1].y }); this.sfx('gift');
+this.banner('QUEST COMPLETE', '「' + gift.name + '」を手に入れた');
 this.say('「' + gift.name + '」を手に入れて、装備しました。');
 }
 };
@@ -514,11 +757,12 @@ const how = '矢印キー、行きたい場所のタップ、画面をなぞる�
 const w = {
 place: src.place, fog: src.fog, g: src.g, temp: src.temp, press: src.press, skyText: src.skyText,
 base: src.base, tex: src.tex, under: src.under, over: src.over,
-foes: foes.map((f) => ({ x: f.x.toFixed(1), y: f.y.toFixed(1), rot: f.rot.toFixed(1), cls: src.sp, ao: f.alert ? 1 : 0 })),
+foes: foes.map((f) => ({ x: f.x.toFixed(1), y: f.y.toFixed(1), rot: f.rot.toFixed(1), cls: src.sp, ao: f.alert ? 1 : 0, glow: f.alert ? 'drop-shadow(0 0 10px rgba(255,90,70,0.9))' : 'drop-shadow(0 6px 6px rgba(0,0,0,0.45))' })),
+cine: st.cine, cineCls: st.cine ? 'cine' : this._cined ? '' : 'fd', danger: foes.some((f) => f.alert) ? 1 : 0,
 status: gas ? 'GLIDING' : 'LANDED',
 itemName: src.item.n,
 marks,
-items: src.items.map((it, i) => ({ x: it.x, y: it.y, o: pr.got[i] ? 0 : 1, cls: src.sp + ' br' })),
+items: src.items.map((it, i) => ({ x: it.x, y: it.y, o: pr.got[i] ? 0 : 1, cls: src.sp + ' br', d: (-i * 0.8) + 's' })),
 dots: src.marks.map((m, i) => ({ x: m.x / 32, y: m.y / 20, s: 6, m: -3, r: '50%', bg: pr.found[i] ? '#FFFFFF' : 'rgba(255,255,255,0.4)' }))
 .concat(src.items.map((it, i) => ({ x: it.x / 32, y: it.y / 20, s: 4, m: -2, r: '1px', bg: pr.got[i] ? 'rgba(255,255,255,0)' : sel.accent })))
 .concat(foes.map((f) => ({ x: (f.x / 32).toFixed(2), y: (f.y / 20).toFixed(2), s: 5, m: -2.5, r: '50%', bg: f.alert ? '#FFFFFF' : '#FF6A5A' })))
@@ -531,6 +775,8 @@ sc: (1.18 * (st.walking && !gas && src.grav < 0.5 ? 1 + 0.16 * Math.abs(Math.sin
 fl: (8 - sw * 6).toFixed(1), fr: (8 + sw * 6).toFixed(1),
 al: (13 + sw * 4).toFixed(1), ar: (13 - sw * 4).toFixed(1),
 o: st.inv > 0 && Math.floor(st.inv * 9) % 2 === 0 ? 0.35 : 1,
+show: !st.cine,
+dom: !st.cine && !(typeof window !== 'undefined' && window.PlanetSprites && window.PlanetSprites.has('hero', null)),
 jet: lo.jet && st.walking,
 floater: gas,
 mx: (st.x / 32).toFixed(2), my: (st.y / 20).toFixed(2)
@@ -561,10 +807,11 @@ when,
 line: on ? '#FFFFFF' : 'rgba(255,255,255,0.28)',
 fill: on ? 'rgba(255,255,255,0.12)' : 'rgba(6,7,11,0.5)',
 ink: on ? '#FFFFFF' : '#B5BAC6',
-pick: () => this.setState({ slot: i + 1, confirmNew: false })
+pick: () => this.setState({ slot: i + 1, confirmNew: false }),
+glow: on ? '0 0 34px rgba(150,180,255,0.28), inset 0 0 0 1px rgba(255,255,255,0.25)' : 'none'
 };
 }),
-go: () => { this.resume(); top(); },
+go: () => { if (FX) FX.space.warp(1100, 0.8); this.sfx('warp'); this.resume(); top(); },
 askNew: () => this.setState({ confirmNew: true }),
 cancel: () => this.setState({ confirmNew: false }),
 erase: () => this.erase()
@@ -577,8 +824,20 @@ isBrowse: st.mode === 'browse',
 isIndex: !selId && st.mode === 'browse',
 isTitle: st.mode === 'title',
 title,
-toTitle: () => { this.halt(); this.setState({ sel: null, mode: 'title', confirmNew: false, saves: this.readAll() }); top(); },
-saveNow: (e) => { e.stopPropagation(); this.say(this.writeSave() ? 'セーブ' + this.state.slot + 'に保存しました。次は「つづきから」で、この場所から再開できます。' : 'このブラウザではセーブできませんでした。'); },
+has3d: typeof window !== 'undefined' && !!(window.Planets3D && window.Planets3D.supported),
+art: ((S) => { const ok = !!S && S.has('hero-front', null), face = !!S && S.has('face', null); return { front: ok, noFront: !ok, face, look: ok ? JSON.stringify(lo) : '' }; })(typeof window !== 'undefined' ? window.PlanetSprites : null),
+faces: this.faces().map((f) => { const on = lo.face === f.id; return {
+name: f.name, on, look: JSON.stringify({ ...lo, face: f.id }),
+line: on ? '#FFFFFF' : 'rgba(255,255,255,0.22)', fill: on ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0)',
+pick: () => this.setState({ face: f.id })
+}; }),
+sound: { label: st.muted ? 'サウンド オフ' : 'サウンド オン', pressed: st.muted ? 'false' : 'true', o: st.muted ? 0.3 : 1, toggle: (e) => { if (e) e.stopPropagation(); const A = window.PlanetAudio, m = !this.state.muted; if (A && A.setMuted) { try { if (A.unlock) A.unlock(); A.setMuted(m); } catch (err) {} } this.setState({ muted: m }); } },
+banner: st.banner || { k: 0, top: '', main: '' },
+hasBanner: !!st.banner && st.mode === 'surface',
+camA: this.camA, camB: this.camB, fxU: this.fxU, fxO: this.fxO, entRef: this.entRef, faceRef: this.faceRef, entryRef: this.entryRef,
+skipLanding: () => this.arrive(true),
+toTitle: () => { this.halt(); this.setState({ sel: null, mode: 'title', confirmNew: false, cine: false, banner: null, saves: this.readAll() }); top(); },
+saveNow: (e) => { e.stopPropagation(); this.sfx('save'); this.say(this.writeSave() ? 'セーブ' + this.state.slot + 'に保存しました。次は「つづきから」で、この場所から再開できます。' : 'このブラウザではセーブできませんでした。'); },
 isDetail: !!selId && st.mode === 'browse',
 isLanding: st.mode === 'landing',
 isSurface: st.mode === 'surface',
@@ -600,6 +859,7 @@ gearOpen: st.gearOpen,
 chars: this.chars().map((ch, i) => ({
 name: ch.name, role: ch.role, suit: ch.suit, accent: ch.accent, head: ch.robot ? '#D5DAE3' : '#FFFFFF', headR: ch.headR, visor: ch.robot ? ch.accent : '#1B2233',
 on: st.ch === i,
+look: typeof window !== 'undefined' && window.PlanetSprites && window.PlanetSprites.has('hero-front', null) ? JSON.stringify(this.loadout(i)) : '',
 line: st.ch === i ? '#FFFFFF' : 'rgba(255,255,255,0.22)',
 fill: st.ch === i ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0)',
 pick: () => this.setState({ ch: i })
@@ -618,7 +878,7 @@ chip: locked ? 'rgba(255,255,255,0.06)' : s.slot === 'suit' && o.id === 'std' ? 
 ink: locked ? '#9097A8' : '#F2F3F7',
 chipO: locked ? 0.3 : 1,
 cursor: locked ? 'not-allowed' : 'pointer',
-pick: () => this.setState({ gear: { ...this.state.gear, [s.slot]: o.id } })
+pick: () => { this.sfx('equip'); this.setState({ gear: { ...this.state.gear, [s.slot]: o.id } }); }
 };
 })
 })),
@@ -634,10 +894,20 @@ land: () => {
 const reduce = this.reduced();
 this.halt();
 this._w = src;
-this.setState({ mode: reduce ? 'surface' : 'landing', x: src.start[0], y: src.start[1], rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, foes: null });
 this._foes = null;
+this.setState({ mode: reduce ? 'surface' : 'landing', x: src.start[0], y: src.start[1], rot: 90, walking: false, swim: false, phase: 0, dismissed: null, toast: '', hp: 3, inv: 0, et: 0, foes: null, cine: !reduce, banner: null });
 top();
-if (!reduce) this._t = setTimeout(() => { this.setState({ mode: 'surface' }); this.run(); }, 2350);
+if (reduce) return;
+// 地形の画像を先に読んでおく
+const L = (this._landing = { t0: performance.now(), ready: false });
+const img = new Image();
+img.onload = img.onerror = () => { L.ready = true; };
+img.src = 'assets/tx-' + sel.id + '.jpg';
+if (FX) FX.space.warp(3000, 1);
+this.warm(sel.id);
+this.sfx('warp');
+this.sfx('descend', { duration: 3.3, air: sel.id === 'mercury' ? 0 : 1 });
+this._t = setTimeout(() => this.arrive(), 3300);
 },
 leave: go(selId),
 stick: ((k) => { if (k) this._sk = k; const q = k || this._sk || { ox: 0, oy: 0 }; return { ox: q.ox, oy: q.oy, kx: k ? k.kx : 0, ky: k ? k.ky : 0, o: k ? 1 : 0 }; })(st.stick),
@@ -647,13 +917,13 @@ click: (e) => {
 if (e.target.closest && e.target.closest('button')) return;
 if (this._drag) { this._drag = false; return; }
 const b = e.currentTarget.getBoundingClientRect();
-const s2 = this.state;
-const tx = Math.max(b.width - 3200, Math.min(b.width / 2 - s2.x, 0)), ty = Math.max(b.height - 2000, Math.min(b.height / 2 - s2.y, 0));
-this.walkTo(e.clientX - b.left - tx, e.clientY - b.top - ty);
+if (this._cine) { this._cine.t = this._cine.dur; return; }
+const v = this._view || this.camera(0, true) || { tx: 0, ty: 0, z: 1 };
+this.walkTo((e.clientX - b.left - v.tx) / v.z, (e.clientY - b.top - v.ty) / v.z);
 },
 down: (e) => {
 this._drag = false;
-if (this.state.gearOpen || (e.pointerType === 'mouse' && e.button !== 0) || (e.target.closest && e.target.closest('button'))) return;
+if (this.state.gearOpen || this._cine || (e.pointerType === 'mouse' && e.button !== 0) || (e.target.closest && e.target.closest('button'))) return;
 const b = e.currentTarget.getBoundingClientRect();
 this._pd = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX - b.left, oy: e.clientY - b.top };
 try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
@@ -678,7 +948,7 @@ if (this.state.stick) this.setState({ stick: null });
 },
 keyDown: (e) => {
 const k = keyName(e);
-if (!k || this.state.gearOpen) return;
+if (!k || this.state.gearOpen || this._cine) return;
 e.preventDefault();
 if (this.reduced()) { if (!e.repeat) { const s2 = this.state; this.hop(s2.x + (k === 'r' ? 60 : k === 'l' ? -60 : 0), s2.y + (k === 'd' ? 60 : k === 'u' ? -60 : 0), { u: 0, r: 90, d: 180, l: -90 }[k]); } return; }
 this._keys = { ...(this._keys || {}), [k]: true };
@@ -689,14 +959,33 @@ blur: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this._keys = {}; 
 }
 };
 }
-componentWillUnmount() { this.halt(); clearTimeout(this._tt); }
+componentWillUnmount() { this.halt(); clearTimeout(this._tt); clearTimeout(this._bt); }
 }
 
 // ---------------------------------------------------------------- 起動
 // ページが作り直されても、遊んでいたセーブ枠から続けられるようにする
 (function () {
+  if (window.PlanetFX) window.PlanetFX.space.start();
+  const audio = () => window.PlanetAudio;
+  const unlock = () => { const A = audio(); if (A && A.unlock) { try { A.unlock(); } catch (err) {} } };
+  ['click', 'keydown', 'touchend'].forEach((t) => window.addEventListener(t, unlock, { capture: true, passive: true }));
+  // ボタンの音。data-sfx で種類を指定でき、ないときは軽いタップ音
+  document.addEventListener('click', (e) => {
+    const A = audio(), el = e.target.closest && e.target.closest('button');
+    if (!A || !A.sfx || !el || el.disabled) return;
+    const name = el.getAttribute('data-sfx') || 'tap';
+    if (name !== 'none') { try { A.sfx(name); } catch (err) {} }
+  }, true);
+  // ホーム画面に追加したとき、オフラインでも開けるようにする（https で配っているときだけ）
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && /github\.io$|^localhost$/.test(location.hostname)) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  }
+  const boot = document.getElementById('boot');
+  const reveal = () => { if (boot && !boot.dataset.done) { boot.dataset.done = '1'; boot.classList.add('out'); setTimeout(() => boot.remove(), 900); } };
+  if (document.readyState === 'complete') setTimeout(reveal, 250); else { window.addEventListener('load', () => setTimeout(reveal, 250)); setTimeout(reveal, 3500); }
   const start = (kept) => {
     const game = PlanetRuntime.mount(Component, document.getElementById('app'), document.getElementById('app-template').textContent, {"starCount": 120, "twinkle": true});
+    window.planetGame = game; // 調べもの用
     const hot = window.claude && window.claude.hot;
     if (hot && hot.snapshot) hot.snapshot(() => ({ slot: game.state.slot, playing: game.state.mode !== 'title' }));
     if (kept && kept.playing && game.readSave(kept.slot)) {

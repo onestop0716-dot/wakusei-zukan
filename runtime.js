@@ -10,6 +10,7 @@
  *   <sc-for list="{{ xs }}" as="x"> xs の要素ごとにくり返す（{{ $index }} も使える）
  *   onClick="{{ fn }}"              イベント。値は renderVals() が返す関数
  *   ref="{{ fn }}"                  要素ができたとき fn(el)、消えたとき fn(null)
+ *   key="{{ id }}"                  値が変わったら要素を作り直す
  */
 (function () {
   'use strict';
@@ -143,7 +144,8 @@
         const v = { key: n.id + keyTail, tag: n.tag, svg: inSvg, attrs: {}, on: null, ref: null, children: [] };
         for (const a of n.attrs) {
           const val = value(a.parts, scope);
-          if (a.name === 'ref') v.ref = val;
+          if (a.name === 'key') v.key += '|' + val; // 値が変わると、要素を作り直す（登場のアニメーションをやり直す）
+          else if (a.name === 'ref') v.ref = val;
           else if (/^on[A-Z]/.test(a.name)) {
             const type = a.name.slice(2).toLowerCase();
             (v.on = v.on || {})[EVENT_NAMES[type] || type] = val;

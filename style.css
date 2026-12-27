@@ -1,4 +1,4 @@
-body{margin:0;background:#06070B}
+body{margin:0;background:#05060A}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible{outline:1px solid #fff;outline-offset:6px;border-radius:4px}
 .sp{transition:transform .5s ease}
@@ -12,10 +12,6 @@ button:focus-visible{outline:1px solid #fff;outline-offset:6px;border-radius:4px
 .go:hover{background:#F2F3F7;color:#06070B}
 .fd{animation:fd 1.2s ease}
 @keyframes fd{from{opacity:0}}
-.dive{animation:dive 2.4s cubic-bezier(.6,0,.9,.4)}
-@keyframes dive{from{transform:scale(.4)}}
-.fog{animation:fog 2.4s ease-in}
-@keyframes fog{0%,55%{opacity:0}}
 .br{animation:br 2.6s ease-in-out infinite alternate}
 @keyframes br{from{transform:scale(.9)}}
 .wr{animation:wr 5s linear infinite}
@@ -72,7 +68,106 @@ button:focus-visible{outline:1px solid #fff;outline-offset:6px;border-radius:4px
 .tx-neptune{background-image:url(assets/tx-neptune.jpg)}
 .spec{border-collapse:separate;border-spacing:0;overflow:clip}
 .spec tbody tr:last-child th,.spec tbody tr:last-child td{border-bottom:0}
-@media (prefers-reduced-motion: reduce){.tw,.in,.fd,.dive,.fog,.pu,.br,.wr,.wl,.fm{animation:none}.sp{transition:none}}
-html { background: #06070B; -webkit-text-size-adjust: 100%; }
-body { overscroll-behavior: none; }
-#app { min-height: 100vh; min-height: 100dvh; }
+
+/* ---------------------------------------------------------------- 土台 */
+html{background:#05060A;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+#space{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;min-height:100vh;min-height:100dvh}
+::selection{background:rgba(150,180,255,.35)}
+
+/* 開いた直後の幕 */
+#boot{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#05060A;color:#F2F3F7;font-family:'Zen Kaku Gothic New','Jost',system-ui,sans-serif;font-weight:300;transition:opacity .8s ease,visibility 0s .8s}
+#boot.out{opacity:0;visibility:hidden;pointer-events:none}
+#boot span{font-family:'Jost',sans-serif;font-size:11px;letter-spacing:.5em;margin-right:-.5em;color:#9097A8}
+#boot b{font-size:30px;font-weight:300;letter-spacing:.4em;margin-right:-.4em}
+#boot i{width:120px;height:1px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff,rgba(255,255,255,0));animation:bootl 1.4s ease-in-out infinite alternate}
+@keyframes bootl{from{transform:scaleX(.15);opacity:.4}}
+
+/* ---------------------------------------------------------------- 3D の惑星（planets3d.js）。描けたら、絵の惑星（.fb）と入れかわる */
+canvas.g3d{opacity:0;transition:opacity .9s ease;pointer-events:none}
+canvas.g3d.g3d-ready{opacity:1}
+canvas.g3d[data-drag]{pointer-events:auto;cursor:grab;touch-action:pan-y}
+canvas.g3d[data-drag]:active{cursor:grabbing}
+.has-3d>.fb{visibility:hidden}
+.pl .sp{transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.pl:hover .sp{transform:scale(1.12)}
+.pl:active .sp{transform:scale(.97)}
+.sunside{position:absolute;left:-360px;top:50%;width:560px;height:560px;margin-top:-280px;pointer-events:none;opacity:.92}
+@media (max-width:900px){.sunside{left:-410px;opacity:.7}}
+
+/* ---------------------------------------------------------------- 画面の登場 */
+.scr{animation:scr .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes scr{from{opacity:0;transform:scale(1.035)}}
+.st{animation:rise .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*70ms + 140ms)}
+.rise{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.ch{display:inline-block;animation:ch 1.5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*150ms + 350ms)}
+@keyframes ch{from{opacity:0;transform:translateY(26px) scale(1.18);filter:blur(14px)}}
+.hair{display:block;width:min(300px,60vw);height:1px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.85),rgba(255,255,255,0));animation:hair 1.6s cubic-bezier(.2,.7,.2,1) 1s both}
+@keyframes hair{from{transform:scaleX(0);opacity:0}}
+.fl{animation:fl 8s ease-in-out infinite alternate}
+@keyframes fl{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
+.cta{box-shadow:0 0 0 0 rgba(255,255,255,.45),0 0 44px rgba(150,180,255,.4);animation:rise .9s cubic-bezier(.2,.7,.2,1) both,cta 2.8s ease-out 1.4s infinite;animation-delay:calc(var(--i,0)*70ms + 140ms),1.6s;transition:transform .25s ease,background .3s ease}
+.cta:hover{transform:scale(1.04)}
+.cta:active{transform:scale(.97)}
+@keyframes cta{0%{box-shadow:0 0 0 0 rgba(255,255,255,.42),0 0 44px rgba(150,180,255,.4)}100%{box-shadow:0 0 0 22px rgba(255,255,255,0),0 0 44px rgba(150,180,255,.4)}}
+.cta2{box-shadow:0 0 30px rgba(150,180,255,.22);transition:transform .25s ease,background .3s ease,color .3s ease,box-shadow .3s ease}
+.cta2:hover{box-shadow:0 0 44px rgba(150,180,255,.5)}
+.cta2:active{transform:scale(.97)}
+.glass{background-color:rgba(8,11,20,.5);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
+.go.glass:hover{background-color:#F2F3F7}
+.glb{filter:drop-shadow(0 30px 60px rgba(0,0,0,.5))}
+@media (min-width:960px){.gcol{position:sticky;top:max(20px,calc(50vh - 280px))}}
+
+/* ---------------------------------------------------------------- 着陸 */
+.approach{animation:approach 3.4s cubic-bezier(.6,0,.95,.42) both;will-change:transform}
+@keyframes approach{from{transform:scale(.17) rotate(-10deg)}to{transform:scale(2.8) rotate(5deg)}}
+.fog{animation:fog 3.3s linear both}
+@keyframes fog{0%,70%{opacity:0}94%,100%{opacity:1}}
+.bar{display:block;width:min(260px,56vw);height:1px;background:rgba(255,255,255,.25);overflow:hidden;position:relative}
+.bar::after{content:"";position:absolute;inset:0;background:#fff;transform-origin:0 50%;animation:bar 3.3s linear both}
+@keyframes bar{from{transform:scaleX(0)}}
+
+/* ---------------------------------------------------------------- 地表 */
+.cam{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}
+.cam-a{will-change:transform}
+.fxc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,0) 52%,rgba(2,3,8,.6) 100%)}
+.danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 150px 30px rgba(255,64,44,.55);transition:opacity .45s ease;animation:dg .8s ease-in-out infinite alternate}
+@keyframes dg{from{box-shadow:inset 0 0 110px 10px rgba(255,64,44,.4)}}
+.veil{position:absolute;inset:0;pointer-events:none;animation:veil 1.5s ease-out both}
+@keyframes veil{to{opacity:0}}
+.hud{transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1)}
+.cine .hud{opacity:0}
+.cine .hud-t{transform:translateY(-28px)}
+.cine .hud-b{transform:translateY(28px)}
+.mk{transition:opacity .9s ease}
+.cine .mk{opacity:0}
+.drop{animation:drop .6s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes drop{from{transform:scale(2.8);opacity:0}}
+.bob{animation:bob 2.2s ease-in-out infinite alternate}
+@keyframes bob{from{transform:translateY(-5px)}to{transform:translateY(5px)}}
+.banner{position:absolute;left:0;right:0;top:19%;display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 24px;pointer-events:none;text-align:center;color:#fff;text-shadow:0 0 18px rgba(0,0,0,.95),0 0 3px rgba(0,0,0,.9);animation:banner 3.6s ease both}
+@keyframes banner{0%{opacity:0;transform:translateY(14px) scale(1.04)}16%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+.banner i{display:block;width:min(340px,64%);height:1px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff,rgba(255,255,255,0));animation:hair 1.2s cubic-bezier(.2,.7,.2,1) .15s both}
+@media (max-width:760px){.sndt{display:none}}
+.pf{flex:none;position:relative;width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 50% 38%,rgba(120,140,190,.34) 0%,rgba(10,12,20,.82) 72%);box-shadow:0 0 0 1px rgba(255,255,255,.5),0 0 0 5px rgba(255,255,255,.07),0 10px 26px rgba(0,0,0,.55);overflow:hidden}
+.pf canvas{position:absolute;inset:0;width:100%;height:100%}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.faces button{min-height:104px;padding:10px 6px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;border-radius:4px;color:inherit;font:inherit;font-size:12px;letter-spacing:.12em;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.faces button:hover{transform:translateY(-2px)}
+.faces canvas{width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 50% 38%,rgba(120,140,190,.3) 0%,rgba(10,12,20,.7) 74%)}
+@media (max-width:700px){.pf{width:52px;height:52px}.banner{top:36%}
+.t-sat{left:-9%!important;top:1%!important;opacity:.8}
+.t-jup{left:-12%!important;top:auto!important;bottom:6%;opacity:.8}
+.t-sun{right:-13%!important;top:-2%!important;opacity:.85}
+.hdl{display:none!important}
+.hmsg{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.hud-t,.hud-b{padding-left:20px!important;padding-right:20px!important}
+}
+
+@media (prefers-reduced-motion: reduce){
+.tw,.in,.fd,.fog,.pu,.br,.fm,.scr,.st,.rise,.ch,.hair,.fl,.cta,.approach,.veil,.drop,.bob,.banner,.banner i,.danger,.bar::after,#boot i{animation:none}
+.sp,.pl .sp,.hud,.mk{transition:none}
+}
